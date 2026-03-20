@@ -1,0 +1,51 @@
+name: Upload Templates to S3
+
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        required: true
+        type: string
+      type:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+      filepath:
+        required: true
+        type: string
+
+env:
+  AWS_REGION: ap-northeast-2
+
+jobs:
+  upload-templates:
+    runs-on: bmf-ext
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract space_id from repo name
+        id: meta
+        run: echo "space_id=${GITHUB_REPOSITORY##*/}" | cut -d- -f1 >> "$GITHUB_OUTPUT"
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Upload templates
+        run: |
+          BUCKET="bstage-static-3pp-templates-${{ inputs.phase }}"
+          LOCAL_DIR="public/${{ inputs.type }}/${{ inputs.filepath }}"
+          S3_DEST="s3://${BUCKET}/${{ steps.meta.outputs.space_id }}/${{ inputs.type }}/${{ inputs.tag }}/${{ inputs.filepath }}/"
+
+          if [ ! -d "$LOCAL_DIR" ]; then
+            echo "Directory $LOCAL_DIR not found"
+            exit 1
+          fi
+
+          echo "Syncing $LOCAL_DIR to $S3_DEST"
+          aws s3 sync "$LOCAL_DIR/" "$S3_DEST" --delete
